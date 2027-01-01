@@ -4,9 +4,41 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'vhf_capture/**'
 
 jobs:
+  bump-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Auto-bump patch version in config.yaml
+        id: bump
+        run: |
+          CURRENT=$(grep '^version:' vhf_capture/config.yaml | awk '{print $2}' | tr -d '"')
+          MAJOR=$(echo "$CURRENT" | cut -d. -f1)
+          MINOR=$(echo "$CURRENT" | cut -d. -f2)
+          PATCH=$(echo "$CURRENT" | cut -d. -f3)
+          NEW_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+          sed -i "s/^version:.*/version: \"${NEW_VERSION}\"/" vhf_capture/config.yaml
+          echo "version=${NEW_VERSION}" >> $GITHUB_OUTPUT
+
+      - name: Commit bumped version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add vhf_capture/config.yaml
+          git commit -m "chore: bump version to ${{ steps.bump.outputs.version }} [skip ci]"
+          git push
+
   build:
+    needs: bump-version
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,7 +53,7 @@ jobs:
             platform: linux/amd64
             base: ghcr.io/home-assistant/amd64-base:3.21
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (with bumped version)
         uses: actions/checkout@v4
 
       - name: Set up QEMU
@@ -37,10 +69,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Read version from config.yaml
-        id: vars
-        run: echo "version=$(grep '^version:' vhf_capture/config.yaml | awk '{print $2}' | tr -d '\"')" >> $GITHUB_OUTPUT
-
       - name: Build and push add-on image
         uses: docker/build-push-action@v6
         with:
@@ -50,10 +78,10 @@ jobs:
           build-args: |
             BUILD_FROM=${{ matrix.base }}
           labels: |
-            io.hass.version=${{ steps.vars.outputs.version }}
+            io.hass.version=${{ needs.bump-version.outputs.version }}
             io.hass.type=addon
             io.hass.arch=${{ matrix.arch }}
             org.opencontainers.image.source=https://github.com
           tags: |
-            ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:${{ steps.vars.outputs.version }}
+            ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:${{ needs.bump-version.outputs.version }}
             ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:latest
