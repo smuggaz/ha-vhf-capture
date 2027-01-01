@@ -1,0 +1,24 @@
+name: "VHF Marine Capture"
+version: "1.0.0"
+slug: "vhf_capture"
+description: "Squelch-gated VHF audio recorder for RTL-SDR"
+image: "ghcr.io/YOUR_USERNAME/{arch}-addon-vhf_capture"
+arch:
+  - aarch64
+  - armv7
+  - amd64
+startup: services
+boot: auto
+usb: true
+map:
+  - share:rw
+options:
+  frequency: "156.800M"
+  gain: 35
+  squelch: 50
+  max_clips: 50
+schema:
+  frequency: str
+  gain: int
+  squelch: int
+  max_clips: int
