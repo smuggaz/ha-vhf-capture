@@ -11,12 +11,24 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - arch: aarch64
+            platform: linux/arm64
+            base: ghcr.io/home-assistant/aarch64-base:3.21
+          - arch: amd64
+            platform: linux/amd64
+            base: ghcr.io/home-assistant/amd64-base:3.21
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -25,10 +37,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push add-on
-        uses: home-assistant/builder@2025.03.0
+      - name: Build and push add-on image
+        uses: docker/build-push-action@v6
         with:
-          args: |
-            --all
-            --target vhf_capture
-            --image ghcr.io/smuggaz/{arch}-addon-vhf_capture
+          context: ./vhf_capture
+          platforms: ${{ matrix.platform }}
+          push: true
+          build-args: |
+            BUILD_FROM=${{ matrix.base }}
+          labels: |
+            io.hass.version=1.0.0
+            io.hass.type=addon
+            io.hass.arch=${{ matrix.arch }}
+            org.opencontainers.image.source=https://github.com
+          tags: |
+            ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:1.0.0
+            ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:latest
