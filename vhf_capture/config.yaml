@@ -1,7 +1,7 @@
 name: "VHF Marine Capture"
-version: "1.1.6"
+version: "1.2.0"
 slug: "vhf_capture"
-description: "Squelch-gated VHF audio recorder, Whisper transcriber & Marine VHF channel scanner"
+description: "Multi-channel squelch-gated VHF audio recorder, Whisper transcriber & Marine VHF band scanner"
 url: "https://github.com"
 image: "ghcr.io/smuggaz/{arch}-addon-vhf_capture"
 init: false
@@ -17,7 +17,11 @@ map:
   - share:rw
 options:
   mode: "scan"
-  frequency: "156.800M"
+  voice_only: true
+  capture_frequencies:
+    - "156.800M"
+    - "156.375M"
+    - "156.600M"
   gain: 35
   squelch: 50
   max_clips: 50
@@ -28,12 +32,14 @@ options:
   mqtt_port: 1883
   mqtt_user: ""
   mqtt_password: ""
-  mqtt_topic: "sdr/vhf_ch16/transcript"
+  mqtt_topic_prefix: "sdr/vhf"
   scan_topic: "sdr/vhf_marine/activity"
   log_level: "info"
 schema:
   mode: list(capture|scan)
-  frequency: str
+  voice_only: bool
+  capture_frequencies:
+    - str
   gain: int
   squelch: int
   max_clips: int
@@ -44,6 +50,6 @@ schema:
   mqtt_port: int
   mqtt_user: str?
   mqtt_password: password?
-  mqtt_topic: str
+  mqtt_topic_prefix: str
   scan_topic: str
   log_level: list(debug|info|warning|error)
