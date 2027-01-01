@@ -1,47 +1,39 @@
 #!/usr/bin/env bash
-set -e
 
 CONFIG_PATH=/data/options.json
-FREQ=$(jq --raw-output '.frequency' "$CONFIG_PATH")
-GAIN=$(jq --raw-output '.gain' "$CONFIG_PATH")
-SQUELCH=$(jq --raw-output '.squelch' "$CONFIG_PATH")
-MAX_CLIPS=$(jq --raw-output '.max_clips' "$CONFIG_PATH")
-WHISPER_ENABLED=$(jq --raw-output '.whisper_enabled' "$CONFIG_PATH")
-WHISPER_HOST=$(jq --raw-output '.whisper_host' "$CONFIG_PATH")
-WHISPER_PORT=$(jq --raw-output '.whisper_port' "$CONFIG_PATH")
-MQTT_TOPIC=$(jq --raw-output '.mqtt_topic' "$CONFIG_PATH")
 
-# Fetch MQTT connection details automatically from Home Assistant Supervisor
-MQTT_INFO=$(curl -s -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" http://supervisor/services/mqtt)
-MQTT_HOST=$(echo "$MQTT_INFO" | jq -r '.data.host // empty')
-MQTT_PORT=$(echo "$MQTT_INFO" | jq -r '.data.port // 1883')
-MQTT_USER=$(echo "$MQTT_INFO" | jq -r '.data.username // empty')
-MQTT_PASS=$(echo "$MQTT_INFO" | jq -r '.data.password // empty')
+# Read log_level safely first
+LOG_LEVEL=$(jq -r '.log_level // "info"' "$CONFIG_PATH" 2>/dev/null || echo "debug")
+
+if [[ "$LOG_LEVEL" == "debug" ]]; then
+  echo "=== DEBUG MODE ENABLED ==="
+  echo "Raw /data/options.json:"
+  cat "$CONFIG_PATH" || echo "Could not read $CONFIG_PATH"
+  echo ""
+  set -x
+fi
+
+FREQ=$(jq -r '.frequency // "156.800M"' "$CONFIG_PATH" 2>/dev/null || echo "156.800M")
+GAIN=$(jq -r '.gain // 35' "$CONFIG_PATH" 2>/dev/null || echo 35)
+SQUELCH=$(jq -r '.squelch // 50' "$CONFIG_PATH" 2>/dev/null || echo 50)
+MAX_CLIPS=$(jq -r '.max_clips // 50' "$CONFIG_PATH" 2>/dev/null || echo 50)
+WHISPER_HOST=$(jq -r '.whisper_host // "core-whisper"' "$CONFIG_PATH" 2>/dev/null || echo "core-whisper")
+WHISPER_PORT=$(jq -r '.whisper_port // 10300' "$CONFIG_PATH" 2>/dev/null || echo 10300)
+MQTT_TOPIC=$(jq -r '.mqtt_topic // "sdr/vhf_ch16/transcript"' "$CONFIG_PATH" 2>/dev/null || echo "sdr/vhf_ch16/transcript")
 
 OUT_DIR="/share/vhf_clips"
 mkdir -p "$OUT_DIR"
 
-echo "Starting VHF capture on $FREQ (Gain: $GAIN, Squelch: $SQUELCH, Whisper: $WHISPER_ENABLED)..."
+echo "Starting VHF capture on $FREQ (Gain: $GAIN, Squelch: $SQUELCH, Max clips: $MAX_CLIPS, Log level: $LOG_LEVEL)..."
 
 inotifywait -m -e close_write --format '%f' "$OUT_DIR" | while read -r FILE; do
   if [[ "$FILE" == *.wav ]]; then
-    FILEPATH="$OUT_DIR/$FILE"
-    SIZE=$(du -h "$FILEPATH" | cut -f1)
+    SIZE=$(du -h "$OUT_DIR/$FILE" | cut -f1)
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Recorded clip: $FILE ($SIZE)"
-
-    if [[ "$WHISPER_ENABLED" == "true" ]]; then
-      TEXT=$(python3 /transcribe.py "$FILEPATH" "$WHISPER_HOST" "$WHISPER_PORT" 2>/dev/null || true)
-      if [[ -n "$TEXT" ]]; then
-        echo "[$(date '+%Y-%m-%d %H:%M:%S')] Transcript: $TEXT"
-        if [[ -n "$MQTT_HOST" ]]; then
-          mosquitto_pub -h "$MQTT_HOST" -p "$MQTT_PORT" -u "$MQTT_USER" -P "$MQTT_PASS" \
-            -t "$MQTT_TOPIC" -m "$TEXT" -r
-        fi
-      else
-        echo "[$(date '+%Y-%m-%d %H:%M:%S')] No speech detected in $FILE"
-      fi
+    if [[ -f /transcribe.py ]]; then
+      python3 /transcribe.py "$OUT_DIR/$FILE" "$WHISPER_HOST" "$WHISPER_PORT" "$MQTT_TOPIC" "$LOG_LEVEL" \
+        || echo "WARNING: Transcription failed for $FILE"
     fi
-
     ls -1t "$OUT_DIR"/*.wav 2>/dev/null | tail -n +$((MAX_CLIPS + 1)) | xargs -r rm -f
   fi
 done &
