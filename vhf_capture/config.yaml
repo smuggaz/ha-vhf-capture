@@ -1,5 +1,5 @@
 name: "VHF Marine Capture"
-version: "1.1.1"
+version: "1.1.2"
 slug: "vhf_capture"
 description: "Squelch-gated VHF audio recorder, Whisper transcriber & Marine VHF channel scanner"
 url: "https://github.com"
