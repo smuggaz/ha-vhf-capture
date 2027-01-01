@@ -12,9 +12,16 @@ mkdir -p "$OUT_DIR"
 
 echo "Starting VHF capture on $FREQ (Gain: $GAIN, Squelch: $SQUELCH, Max clips: $MAX_CLIPS)..."
 
-while true; do
-  ls -1t "$OUT_DIR"/*.wav 2>/dev/null | tail -n +$((MAX_CLIPS + 1)) | xargs -r rm -f
+# Log every newly finished recording in real time
+inotifywait -m -e close_write --format '%f' "$OUT_DIR" | while read -r FILE; do
+  if [[ "$FILE" == *.wav ]]; then
+    SIZE=$(du -h "$OUT_DIR/$FILE" | cut -f1)
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Recorded clip: $FILE ($SIZE)"
+    ls -1t "$OUT_DIR"/*.wav 2>/dev/null | tail -n +$((MAX_CLIPS + 1)) | xargs -r rm -f
+  fi
+done &
 
+while true; do
   rtl_fm -f "$FREQ" -M fm -s 16k -g "$GAIN" -l "$SQUELCH" - \
     | sox -t raw -r 16000 -e signed -b 16 -c 1 - \
       "$OUT_DIR/ch16_%Y%m%d_%H%M%S.wav" \
