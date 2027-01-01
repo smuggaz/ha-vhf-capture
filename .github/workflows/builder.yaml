@@ -37,6 +37,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Read version from config.yaml
+        id: vars
+        run: echo "version=$(grep '^version:' vhf_capture/config.yaml | awk '{print $2}' | tr -d '\"')" >> $GITHUB_OUTPUT
+
       - name: Build and push add-on image
         uses: docker/build-push-action@v6
         with:
@@ -46,10 +50,10 @@ jobs:
           build-args: |
             BUILD_FROM=${{ matrix.base }}
           labels: |
-            io.hass.version=1.0.0
+            io.hass.version=${{ steps.vars.outputs.version }}
             io.hass.type=addon
             io.hass.arch=${{ matrix.arch }}
             org.opencontainers.image.source=https://github.com
           tags: |
-            ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:1.0.0
+            ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:${{ steps.vars.outputs.version }}
             ghcr.io/smuggaz/${{ matrix.arch }}-addon-vhf_capture:latest
