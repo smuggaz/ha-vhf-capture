@@ -1,5 +1,5 @@
 name: "VHF Marine Capture"
-version: "1.0.4"
+version: "1.0.5"
 slug: "vhf_capture"
 description: "Squelch-gated VHF audio recorder & Whisper transcriber for RTL-SDR"
 url: "https://github.com"
