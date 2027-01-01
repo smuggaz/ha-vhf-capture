@@ -10,6 +10,7 @@ with open("/data/options.json", "r", encoding="utf-8") as f:
 
 GAIN = str(OPTS.get("gain", 35))
 THRESHOLD_DB = float(OPTS.get("scan_threshold_db", 8.0))
+VOICE_ONLY = bool(OPTS.get("voice_only", True))
 MQTT_HOST = OPTS.get("mqtt_host", "core-mosquitto")
 MQTT_PORT = int(OPTS.get("mqtt_port", 1883))
 MQTT_USER = OPTS.get("mqtt_user") or None
@@ -34,43 +35,43 @@ def ensure_mqtt():
         except Exception as exc:
             print(f"[WARNING] MQTT connect failed ({MQTT_HOST}:{MQTT_PORT}): {exc}", flush=True)
 
-# Key Marine VHF Channels (MHz -> Channel Label)
+# (Label, is_voice)
 MARINE_CHANNELS = {
-    156.050: "Ch 01 (Port/Duplex)",
-    156.100: "Ch 02 (Port/Duplex)",
-    156.150: "Ch 03 (Port/Duplex)",
-    156.200: "Ch 04 (Port/Duplex)",
-    156.250: "Ch 05 (Port Ops)",
-    156.300: "Ch 06 (Ship-to-Ship / SAR)",
-    156.350: "Ch 07 (Port Ops)",
-    156.375: "Ch 67 (UK Coastguard Safety)",
-    156.400: "Ch 08 (Ship-to-Ship)",
-    156.425: "Ch 72 (Ship-to-Ship)",
-    156.450: "Ch 09 (Pilot / Calling)",
-    156.475: "Ch 69 (Port / Intership)",
-    156.500: "Ch 10 (Pollution / SAR)",
-    156.525: "Ch 70 (DSC Distress Data)",
-    156.550: "Ch 11 (Port / VTS)",
-    156.575: "Ch 71 (Port Ops)",
-    156.600: "Ch 12 (Port / Milford VTS)",
-    156.650: "Ch 13 (Bridge-to-Bridge)",
-    156.675: "Ch 73 (Coastguard Working)",
-    156.700: "Ch 14 (Port / VTS)",
-    156.725: "Ch 74 (Port Ops)",
-    156.750: "Ch 15 (On-Board)",
-    156.800: "Ch 16 (DISTRESS & CALLING)",
-    156.850: "Ch 17 (On-Board / SAR)",
-    156.875: "Ch 77 (Ship-to-Ship)",
-    161.600: "Ch 20 (Port Duplex)",
-    161.750: "Ch 23 (Coastguard MSI)",
-    161.800: "Ch 24 (Public Corr)",
-    161.825: "Ch 84 (Coastguard MSI)",
-    161.850: "Ch 25 (Public Corr)",
-    161.900: "Ch 26 (Public Corr)",
-    161.925: "Ch 86 (Coastguard MSI)",
-    161.950: "Ch 27 (Public Corr)",
-    161.975: "AIS 1 (Ship Data)",
-    162.025: "AIS 2 (Ship Data)",
+    156.050: ("Ch 01 (Port/Duplex)", True),
+    156.100: ("Ch 02 (Port/Duplex)", True),
+    156.150: ("Ch 03 (Port/Duplex)", True),
+    156.200: ("Ch 04 (Port/Duplex)", True),
+    156.250: ("Ch 05 (Port Ops)", True),
+    156.300: ("Ch 06 (Ship-to-Ship / SAR)", True),
+    156.350: ("Ch 07 (Port Ops)", True),
+    156.375: ("Ch 67 (UK Coastguard Safety)", True),
+    156.400: ("Ch 08 (Ship-to-Ship)", True),
+    156.425: ("Ch 72 (Ship-to-Ship)", True),
+    156.450: ("Ch 09 (Pilot / Calling)", True),
+    156.475: ("Ch 69 (Port / Intership)", True),
+    156.500: ("Ch 10 (Pollution / SAR)", True),
+    156.525: ("Ch 70 (DSC Distress Data)", False),
+    156.550: ("Ch 11 (Port / VTS)", True),
+    156.575: ("Ch 71 (Port Ops)", True),
+    156.600: ("Ch 12 (Port / Milford VTS)", True),
+    156.650: ("Ch 13 (Bridge-to-Bridge)", True),
+    156.675: ("Ch 73 (Coastguard Working)", True),
+    156.700: ("Ch 14 (Port / VTS)", True),
+    156.725: ("Ch 74 (Port Ops)", True),
+    156.750: ("Ch 15 (On-Board)", True),
+    156.800: ("Ch 16 (DISTRESS & CALLING)", True),
+    156.850: ("Ch 17 (On-Board / SAR)", True),
+    156.875: ("Ch 77 (Ship-to-Ship)", True),
+    161.600: ("Ch 20 (Port Duplex)", True),
+    161.750: ("Ch 23 (Coastguard MSI)", True),
+    161.800: ("Ch 24 (Public Corr)", True),
+    161.825: ("Ch 84 (Coastguard MSI)", True),
+    161.850: ("Ch 25 (Public Corr)", True),
+    161.900: ("Ch 26 (Public Corr)", True),
+    161.925: ("Ch 86 (Coastguard MSI)", True),
+    161.950: ("Ch 27 (Public Corr)", True),
+    161.975: ("AIS 1 (Ship Data)", False),
+    162.025: ("AIS 2 (Ship Data)", False),
 }
 
 def publish_state(payload: dict):
@@ -81,16 +82,10 @@ def publish_state(payload: dict):
 def run_scanner():
     ensure_mqtt()
     print(
-        f"Starting Marine VHF Band Scanner (156.0–162.05 MHz, Gain: {GAIN}, Threshold: +{THRESHOLD_DB} dB above noise)...",
+        f"Starting Marine VHF Band Scanner (Gain: {GAIN}, Threshold: +{THRESHOLD_DB} dB, Voice only: {VOICE_ONLY})...",
         flush=True,
     )
-    cmd = [
-        "rtl_power",
-        "-f", "156.000M:162.050M:25k",
-        "-i", "2",
-        "-g", GAIN,
-        "-",
-    ]
+    cmd = ["rtl_power", "-f", "156.000M:162.050M:25k", "-i", "2", "-g", GAIN, "-"]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, bufsize=1)
 
     sweep_bins = {}
@@ -119,7 +114,9 @@ def process_sweep(ts: str, bins: dict):
     cutoff = noise_floor + THRESHOLD_DB
 
     active = []
-    for freq_mhz, label in sorted(MARINE_CHANNELS.items()):
+    for freq_mhz, (label, is_voice) in sorted(MARINE_CHANNELS.items()):
+        if VOICE_ONLY and not is_voice:
+            continue
         nearest_freq = min(bins.keys(), key=lambda f: abs(f - freq_mhz))
         if abs(nearest_freq - freq_mhz) <= 0.015:
             db = bins[nearest_freq]
@@ -139,6 +136,7 @@ def process_sweep(ts: str, bins: dict):
             "active_channels": active_names,
             "summary": summary,
             "noise_floor_db": round(noise_floor, 1),
+            "voice_only": VOICE_ONLY,
             "details": active,
         }
     )
