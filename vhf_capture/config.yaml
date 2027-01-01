@@ -1,7 +1,7 @@
 name: "VHF Marine Capture"
-version: "1.0.1"
+version: "1.0.2"
 slug: "vhf_capture"
-description: "Squelch-gated VHF audio recorder for RTL-SDR"
+description: "Squelch-gated VHF audio recorder & Whisper transcriber for RTL-SDR"
 url: "https://github.com"
 image: "ghcr.io/smuggaz/{arch}-addon-vhf_capture"
 init: false
@@ -11,6 +11,8 @@ arch:
 startup: services
 boot: auto
 usb: true
+services:
+  - "mqtt:need"
 map:
   - share:rw
 options:
@@ -18,8 +20,16 @@ options:
   gain: 35
   squelch: 50
   max_clips: 50
+  whisper_enabled: true
+  whisper_host: "core-whisper"
+  whisper_port: 10300
+  mqtt_topic: "sdr/vhf_ch16/transcript"
 schema:
   frequency: str
   gain: int
   squelch: int
   max_clips: int
+  whisper_enabled: bool
+  whisper_host: str
+  whisper_port: int
+  mqtt_topic: str
