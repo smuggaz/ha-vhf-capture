@@ -1,32 +1,46 @@
 #!/usr/bin/env python3
 import asyncio
+import json
+import os
+import re
 import sys
 import wave
-from wyoming.asr import Transcribe, Transcript
+import paho.mqtt.publish as publish
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
+from wyoming.asr import Transcribe, Transcript
 from wyoming.client import AsyncTcpClient
 
-async def main() -> None:
-    if len(sys.argv) < 4:
-        sys.exit(1)
+WAV_PATH = sys.argv[1]
+with open("/data/options.json", "r", encoding="utf-8") as f:
+    OPTS = json.load(f)
 
-    wav_path = sys.argv[1]
-    host = sys.argv[2]
-    port = int(sys.argv[3])
+LOG_LEVEL = OPTS.get("log_level", "info")
 
-    with wave.open(wav_path, "rb") as wf:
+def debug(msg):
+    if LOG_LEVEL == "debug":
+        print(f"[DEBUG] {msg}", flush=True)
+
+async def transcribe_wav(path: str) -> str:
+    whisper_host = OPTS.get("whisper_host", "core-whisper")
+    whisper_port = int(OPTS.get("whisper_port", 10300))
+
+    with wave.open(path, "rb") as wf:
         rate = wf.getframerate()
         width = wf.getsampwidth()
         channels = wf.getnchannels()
-        audio_bytes = wf.readframes(wf.getnframes())
+        pcm_data = wf.readframes(wf.getnframes())
 
-    async with AsyncTcpClient(host, port) as client:
+    if len(pcm_data) < rate * width:
+        debug(f"Skipping very short clip ({len(pcm_data)} bytes)")
+        return ""
+
+    async with AsyncTcpClient(whisper_host, whisper_port) as client:
         await client.write_event(Transcribe(language="en").event())
         await client.write_event(AudioStart(rate=rate, width=width, channels=channels).event())
 
-        chunk_size = rate * width * channels  # 1 second chunks
-        for i in range(0, len(audio_bytes), chunk_size):
-            chunk = audio_bytes[i : i + chunk_size]
+        chunk_size = rate * width
+        for i in range(0, len(pcm_data), chunk_size):
+            chunk = pcm_data[i : i + chunk_size]
             await client.write_event(
                 AudioChunk(audio=chunk, rate=rate, width=width, channels=channels).event()
             )
@@ -38,9 +52,30 @@ async def main() -> None:
             if event is None:
                 break
             if Transcript.is_type(event.type):
-                transcript = Transcript.from_event(event)
-                print(transcript.text.strip())
-                break
+                return Transcript.from_event(event).text.strip()
+    return ""
+
+def publish_mqtt(text: str, wav_path: str):
+    host = OPTS.get("mqtt_host", "core-mosquitto")
+    port = int(OPTS.get("mqtt_port", 1883))
+    user = OPTS.get("mqtt_user") or None
+    password = OPTS.get("mqtt_password") or None
+    prefix = OPTS.get("mqtt_topic_prefix", "sdr/vhf").rstrip("/")
+
+    match = re.search(r"vhf_(\d+_\d+)", os.path.basename(wav_path))
+    channel_tag = match.group(1) if match else "ch16"
+    topic = f"{prefix}/{channel_tag}/transcript"
+
+    auth = {"username": user, "password": password} if user else None
+    publish.single(topic, payload=text, hostname=host, port=port, auth=auth, retain=True)
+    print(f"[MQTT] Published to {topic}: {text}", flush=True)
+
+async def main():
+    text = await transcribe_wav(WAV_PATH)
+    if text:
+        publish_mqtt(text, WAV_PATH)
+    else:
+        debug("Whisper returned empty transcript.")
 
 if __name__ == "__main__":
     asyncio.run(main())
