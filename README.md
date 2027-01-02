@@ -9,7 +9,7 @@ Home Assistant OS add-on for monitoring Marine VHF (`156.0`–`162.05 MHz`) with
 
 ## Installation
 1. In Home Assistant, go to **Settings > Apps (Add-ons) > Install > three dots > Repositories**.
-2. Add `https://github.com` and install **VHF Marine Capture**.
+2. Add `https://github.com/smuggaz/ha-vhf-capture` and install **VHF Marine Capture**.
 3. Ensure **Mosquitto broker** (and **Whisper** for transcription) are running, enter `mqtt_user` and `mqtt_password` in **Configuration**, and click **Start**.
 
 ## Home Assistant Sensors (`configuration.yaml`)
