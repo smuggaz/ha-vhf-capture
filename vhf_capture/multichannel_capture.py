@@ -41,11 +41,11 @@ BLOCK_SAMPLES = 240_000  # 0.1 second blocks
 center_mhz = round((min(freqs_mhz) + max(freqs_mhz)) / 2.0, 4)
 center_hz = int(center_mhz * 1_000_000)
 
-# Design channel low-pass filter (12.5 kHz NFM channel bandwidth at 160 kHz rate)
 lpf_taps = firwin(65, 7500.0, fs=SAMPLE_RATE // DECIM1)
 
-# Map SQUELCH (0-150) to power threshold
-power_threshold = 10 ** ((SQUELCH_LEVEL - 85.0) / 10.0)
+# Map SQUELCH_LEVEL (0-150) to required dB above noise floor:
+# 50 -> ~8 dB SNR, 70 -> ~12 dB SNR, 90 -> ~16 dB SNR
+REQUIRED_SNR_DB = max(3.0, (SQUELCH_LEVEL - 10.0) * 0.2)
 
 class ChannelState:
     def __init__(self, freq_mhz: float):
@@ -55,49 +55,61 @@ class ChannelState:
         self.phase = 0.0
         self.zi = np.zeros(len(lpf_taps) - 1, dtype=np.complex64)
         self.prev_sample = np.complex64(0)
+        self.noise_floor_db = None
+        self.open_blocks = 0
         self.recording = False
         self.audio_buf = []
         self.silence_blocks = 0
 
     def process_block(self, iq: np.ndarray, t_vec: np.ndarray):
-        # Mix channel down to baseband
         rot = np.exp(-1j * (2.0 * np.pi * self.offset_hz * t_vec + self.phase)).astype(np.complex64)
         self.phase = float((self.phase + 2.0 * np.pi * self.offset_hz * (len(iq) / SAMPLE_RATE)) % (2.0 * np.pi))
         shifted = iq * rot
 
-        # Decimate 2.4 MHz -> 160 kHz
         stage1 = decimate(shifted, DECIM1, ftype="fir", zero_phase=False)
         filtered, self.zi = lfilter(lpf_taps, 1.0, stage1, zi=self.zi)
 
-        # Measure RF channel power for squelch
-        power = float(np.mean(np.abs(filtered) ** 2))
+        power = max(float(np.mean(np.abs(filtered) ** 2)), 1e-12)
+        power_db = 10.0 * np.log10(power)
 
-        if power >= power_threshold:
-            self.recording = True
+        if self.noise_floor_db is None:
+            self.noise_floor_db = power_db
+
+        snr_db = power_db - self.noise_floor_db
+
+        # Slowly track noise floor only when channel is quiet
+        if snr_db < REQUIRED_SNR_DB * 0.6:
+            self.noise_floor_db = 0.95 * self.noise_floor_db + 0.05 * power_db
+
+        if snr_db >= REQUIRED_SNR_DB:
+            self.open_blocks += 1
             self.silence_blocks = 0
-        elif self.recording:
-            self.silence_blocks += 1
-            if self.silence_blocks > 15:  # 1.5 seconds of silence -> finish clip
-                self.flush_clip()
-                return
+            # Require 2 consecutive 0.1s blocks above SNR to ignore brief static clicks
+            if self.open_blocks >= 2:
+                self.recording = True
+        else:
+            self.open_blocks = 0
+            if self.recording:
+                self.silence_blocks += 1
+                if self.silence_blocks > 15:  # 1.5s silence -> finish clip
+                    self.flush_clip()
+                    return
 
         if self.recording:
-            # FM quadrature demodulation
             s = np.concatenate(([self.prev_sample], filtered))
             self.prev_sample = filtered[-1]
             demod = np.angle(s[1:] * np.conj(s[:-1]))
 
-            # Decimate 160 kHz -> 16 kHz audio
             audio = decimate(demod, DECIM2, ftype="fir", zero_phase=False)
             audio = np.clip(audio * 12000.0, -32767, 32767).astype(np.int16)
             self.audio_buf.append(audio)
 
-            # Cap single clip at 60 seconds
             if len(self.audio_buf) >= 600:
                 self.flush_clip()
 
     def flush_clip(self):
-        if len(self.audio_buf) >= 5:  # at least 0.5s
+        # Require at least 0.8s (8 blocks) of sustained signal to filter out static bursts
+        if len(self.audio_buf) >= 8:
             pcm = np.concatenate(self.audio_buf)
             ts = time.strftime("%Y%m%d_%H%M%S")
             tmp_path = os.path.join(OUT_DIR, f".tmp_vhf_{self.tag}_{ts}.wav")
@@ -107,15 +119,16 @@ class ChannelState:
                 wf.setsampwidth(2)
                 wf.setframerate(AUDIO_RATE)
                 wf.writeframes(pcm.tobytes())
-            os.replace(tmp_path, final_path)  # atomic rename triggers inotify close_write
+            os.replace(tmp_path, final_path)
         self.audio_buf.clear()
         self.recording = False
+        self.open_blocks = 0
         self.silence_blocks = 0
 
 def run():
     channels = [ChannelState(f) for f in freqs_mhz]
     print(
-        f"Starting Multi-Channel VHF Capture: center={center_mhz} MHz, channels={[c.freq_mhz for c in channels]}, gain={GAIN}, squelch={SQUELCH_LEVEL}",
+        f"Starting Multi-Channel VHF Capture: center={center_mhz} MHz, channels={[c.freq_mhz for c in channels]}, gain={GAIN}, squelch={SQUELCH_LEVEL} (SNR>={REQUIRED_SNR_DB:.1f} dB)",
         flush=True,
     )
     cmd = [
