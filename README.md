@@ -30,24 +30,24 @@ mqtt:
       state_topic: "sdr/vhf/156_375/transcript"
       icon: "mdi:radio-handheld"
 ```
-## Reference 
+## Marine VHF Channel Reference (UK & International)
 
-• Distress, Safety & Calling
-	• Ch 16 (156.800 MHz): International distress, urgency, safety, and initial calling.
-	• Ch 67 (156.375 MHz): UK small craft safety and HM Coastguard working channel.
-	• Ch 13 (156.650 MHz): Bridge-to-bridge navigation safety.
-	• Ch 00 (156.000 MHz): HM Coastguard and RNLI search-and-rescue coordination.
-• Port & Harbour Operations
-	• Ch 11 (156.550 MHz), Ch 12 (156.600 MHz), Ch 14 (156.700 MHz): Harbour masters, VTS, and port traffic control.
-	• Ch 68 (156.425 MHz), Ch 69 (156.475 MHz), Ch 71 (156.575 MHz), Ch 74 (156.725 MHz): Secondary port and commercial operations.
-• Ship-to-Ship (Intership)
-	• Ch 06 (156.300 MHz), Ch 08 (156.400 MHz), Ch 72 (156.625 MHz), Ch 77 (156.875 MHz): Primary leisure and commercial vessel-to-vessel traffic.
-	• Ch 10 (156.500 MHz) & Ch 73 (156.675 MHz): Pollution control and secondary Coastguard safety broadcasts.
-• Marinas, Clubs & Coastguard Broadcasts
-	• Ch 80 (157.025 / 161.625 MHz): UK marinas and harbour berthing.
-	• Ch M / 37A (157.850 MHz) & Ch M2 (161.425 MHz): UK yacht clubs, race committees, and private marinas.
-	• Ch 62 (160.725 MHz), Ch 63 (160.775 MHz), Ch 64 (160.825 MHz): HM Coastguard Maritime Safety Information (MSI) and weather forecasts (shore Tx).
-	• Ch 65 (156.275 / 160.875 MHz): National Coastwatch Institution (NCI) routine radio checks.
-• Digital / Data Only (Skipped when voice_only: true)
-	• Ch 70 (156.525 MHz): Digital Selective Calling (DSC) alerts only.
-	• AIS 1 (161.975 MHz) & AIS 2 (162.025 MHz): Automatic Identification System vessel transponder data.
+| Channel | Frequency (MHz) | Primary Use |
+| :--- | :--- | :--- |
+| **Ch 16** | `156.800` | International distress, urgency, safety & initial calling |
+| **Ch 67** | `156.375` | UK small craft safety & HM Coastguard working channel |
+| **Ch 13** | `156.650` | Bridge-to-bridge navigation safety |
+| **Ch 00** | `156.000` | HM Coastguard & RNLI search-and-rescue coordination |
+| **Ch 12** | `156.600` | Port operations & Vessel Traffic Services (VTS) |
+| **Ch 14** | `156.700` | Secondary port operations & harbour control |
+| **Ch 06** | `156.300` | Primary ship-to-ship & SAR aircraft coordination |
+| **Ch 08** | `156.400` | Commercial ship-to-ship |
+| **Ch 72** | `156.625` | Leisure ship-to-ship |
+| **Ch 77** | `156.875` | Leisure ship-to-ship |
+| **Ch 80** | `157.025 / 161.625` | UK marinas & harbour berthing |
+| **Ch M (37A)** | `157.850` | UK yacht clubs & race committees |
+| **Ch M2** | `161.425` | UK yacht clubs & private marinas |
+| **Ch 62 / 63 / 64** | `160.725 – 160.825` | HM Coastguard Maritime Safety Information (MSI) & weather |
+| **Ch 65** | `156.275 / 160.875` | National Coastwatch Institution (NCI) radio checks |
+| **Ch 70** *(data)* | `156.525` | Digital Selective Calling (DSC) — skipped when `voice_only: true` |
+| **AIS 1 & 2** *(data)* | `161.975 / 162.025` | Vessel AIS transponder data — skipped when `voice_only: true` |
