@@ -1,18 +1,15 @@
 name: "VHF Marine Capture"
 version: "1.2.10"
 slug: "vhf_capture"
-description: "Multi-channel squelch-gated VHF audio recorder, Whisper transcriber & Marine VHF band scanner"
+description: "Marine VHF band scanner and multi-channel voice recorder with local Whisper transcription and MQTT"
 url: "https://github.com"
-image: "ghcr.io/smuggaz/{arch}-addon-vhf_capture"
-init: false
 arch:
   - aarch64
   - amd64
 startup: services
 boot: auto
+init: false
 usb: true
-services:
-  - mqtt:want
 map:
   - share:rw
 options:
@@ -21,35 +18,30 @@ options:
   capture_frequencies:
     - "156.800M"
     - "156.375M"
+    - "156.000M"
     - "156.600M"
-  gain: 35
-  squelch: 50
+  gain: 29.7
+  squelch: 70
   max_clips: 50
-  scan_threshold_db: 8.0
   whisper_host: "core-whisper"
   whisper_port: 10300
   mqtt_host: "core-mosquitto"
   mqtt_port: 1883
   mqtt_user: ""
   mqtt_password: ""
-  mqtt_topic_prefix: "sdr/vhf"
-  scan_topic: "sdr/vhf_marine/activity"
   log_level: "info"
 schema:
-  mode: list(capture|scan)
-  voice_only: bool
+  mode: "list(scan|capture)"
+  voice_only: "bool"
   capture_frequencies:
-    - str
-  gain: int
-  squelch: int
-  max_clips: int
-  scan_threshold_db: float
-  whisper_host: str
-  whisper_port: int
-  mqtt_host: str
-  mqtt_port: int
-  mqtt_user: str?
-  mqtt_password: password?
-  mqtt_topic_prefix: str
-  scan_topic: str
-  log_level: list(debug|info|warning|error)
+    - "str"
+  gain: "float"
+  squelch: "int(0,150)"
+  max_clips: "int(5,500)"
+  whisper_host: "str"
+  whisper_port: "port"
+  mqtt_host: "str"
+  mqtt_port: "port"
+  mqtt_user: "str?"
+  mqtt_password: "password?"
+  log_level: "list(debug|info|warning|error)"
