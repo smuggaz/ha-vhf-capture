@@ -29,6 +29,14 @@ mqtt:
     - name: "VHF Ch 67 Transcript"
       state_topic: "sdr/vhf/156_375/transcript"
       icon: "mdi:radio-handheld"
+
+    - name: "VHF Ch 00 Transcript"
+      state_topic: "sdr/vhf/156_000/transcript"
+      icon: "mdi:radio-handheld"
+
+    - name: "VHF Ch 12 Transcript"
+      state_topic: "sdr/vhf/156_600/transcript"
+      icon: "mdi:radio-handheld"
 ```
 ## Marine VHF Channel Reference (UK & International)
 
