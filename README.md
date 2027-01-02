@@ -54,8 +54,9 @@ mqtt:
 | **Ch 67** | `156.375` | UK small craft safety & HM Coastguard working channel |
 | **Ch 13** | `156.650` | Bridge-to-bridge navigation safety |
 | **Ch 00** | `156.000` | HM Coastguard & RNLI search-and-rescue coordination |
-| **Ch 12** | `156.600` | Port operations & Vessel Traffic Services (VTS) |
-| **Ch 14** | `156.700` | Secondary port operations & harbour control |
+| **Ch 12** | `156.600` | Port operations & Vessel Traffic Services (Milford Haven VTS primary) |
+| **Ch 14** | `156.700` | Secondary port operations & harbour control (Milford VTS / Fishguard Harbour) |
+| **Ch 69** | `156.475` | Commercial port & ferry terminal operations (Fishguard / Stena Line) |
 | **Ch 06** | `156.300` | Primary ship-to-ship & SAR aircraft coordination |
 | **Ch 08** | `156.400` | Commercial ship-to-ship |
 | **Ch 72** | `156.625` | Leisure ship-to-ship |
@@ -67,3 +68,4 @@ mqtt:
 | **Ch 65** | `156.275 / 160.875` | National Coastwatch Institution (NCI) radio checks |
 | **Ch 70** *(data)* | `156.525` | Digital Selective Calling (DSC) — skipped when `voice_only: true` |
 | **AIS 1 & 2** *(data)* | `161.975 / 162.025` | Vessel AIS transponder data — skipped when `voice_only: true` |
+
