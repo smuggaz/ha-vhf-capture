@@ -1,5 +1,5 @@
 name: "VHF Marine Capture"
-version: "1.2.11"
+version: "1.2.10"
 slug: "vhf_capture"
 description: "Marine VHF band scanner and multi-channel voice recorder with local Whisper transcription and MQTT"
 url: "https://github.com"
@@ -13,7 +13,7 @@ usb: true
 map:
   - share:rw
 options:
-  mode: "scan"
+  mode: "capture"
   voice_only: true
   capture_frequencies:
     - "156.800M"
@@ -21,7 +21,7 @@ options:
     - "156.000M"
     - "156.600M"
   gain: 29.7
-  squelch: 70
+  squelch: 50
   max_clips: 50
   whisper_host: "core-whisper"
   whisper_port: 10300
