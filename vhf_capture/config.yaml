@@ -1,5 +1,5 @@
 name: "VHF Marine Capture"
-version: "1.2.12"
+version: "1.2.13"
 slug: "vhf_capture"
 description: "Marine VHF band scanner and multi-channel voice recorder with local Whisper transcription and MQTT"
 url: "https://github.com/smuggaz/ha-vhf-capture"
